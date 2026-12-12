@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RK MESS MANAGER — Expense &amp; Mess Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .tap-scale:active { transform: scale(0.97); }
+    .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 76px); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg text-xs font-bold text-white flex items-center gap-2 transition-all bg-slate-900">
+    <span id="toast-msg">Saved</span>
+  </div>
+
+  <!-- App Container -->
+  <div id="app" class="max-w-lg mx-auto min-h-screen bg-slate-50 shadow-xl flex flex-col relative border-x border-slate-200/80">
+
+    <!-- Top App Header -->
+    <header class="sticky top-0 z-30 bg-emerald-950 text-white px-4 pt-3.5 pb-3 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
+            <i data-lucide="home" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="text-base font-extrabold tracking-tight leading-none truncate">RK MESS MANAGER</h1>
+              <span id="admin-role-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-[9px] font-bold uppercase tracking-wider">Admin: Rajendra</span>
+              <span id="sync-status-badge" class="px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/40 text-sky-200 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="sync-status-text">Connecting</span>
+              </span>
+              <span id="lock-badge" class="hidden px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-bold uppercase tracking-wider">Locked</span>
+            </div>
+            <button onclick="openPeriodModal()" class="flex items-center gap-1 text-[11px] text-emerald-200/90 hover:text-white font-medium mt-0.5 truncate" title="Tap to edit billing period">
+              <span id="header-billing-period">November 2026</span>
+              <i data-lucide="pencil" class="w-2.5 h-2.5 opacity-75"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-admin-mode" onclick="openAdminAuthModal()" class="px-2 py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 border border-emerald-700/70 text-[11px] font-bold transition flex items-center gap-1 tap-scale" title="Admin Permission (Rajendra Khadka)">
+            <i data-lucide="shield" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span id="btn-admin-mode-label">Admin</span>
+          </button>
+          <button id="btn-finalize-header" onclick="openFinalizeModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition flex items-center gap-1 shadow-sm tap-scale">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+            <span id="btn-finalize-label">Finalize</span>
+          </button>
+          <button onclick="openSummaryModal()" class="p-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700/60 transition tap-scale" title="Summary Statement">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="locked-banner" class="hidden mt-2.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-between text-[11px] text-amber-200">
+        <span class="flex items-center gap-1.5 font-medium">
+          <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>Period finalized by Admin (Rajendra Khadka).</span>
+        </span>
+        <button onclick="requestAdminUnlock()" class="font-bold underline text-amber-300 hover:text-white ml-2">Admin Unlock</button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content Area -->
+    <main id="main-content" class="flex-1 overflow-y-auto pb-safe">
+
+      <!-- TAB 1: DASHBOARD -->
+      <div id="tab-dashboard" class="p-4 space-y-4">
+        <div class="rounded-2xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white p-4 shadow-md relative overflow-hidden">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">Total Collectible (All Members)</p>
+              <p id="dash-collectible" class="text-3xl font-extrabold tracking-tight mt-0.5 tabular-nums">6,700.00 QAR</p>
+            </div>
+            <span id="dash-paid-badge" class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-bold text-emerald-100 border border-white/15">
+              2/10 Paid
+            </span>
+          </div>
+
+          <div class="mt-3">
+            <div class="flex justify-between text-[11px] text-emerald-200 mb-1">
+              <span>Collected: <strong id="dash-collected-amt" class="text-white tabular-nums">1,230.40 QAR</strong></span>
+              <span>Pending: <strong id="dash-pending-amt" class="text-amber-300 tabular-nums">5,469.60 QAR</strong></span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-emerald-950/60 overflow-hidden">
+              <div id="dash-progress-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 18%;"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/15 text-center">
+            <div>
+              <p class="text-[10px] text-emerald-200/80 uppercase font-semibold">Mess Buying</p>
+              <p id="dash-total-mess" class="text-sm font-extrabold tabular-nums mt-0.5">522 QAR</p>
+            </div>
+            <div class="border-x border-white/15">
+              <p id="dash-mess-head-label" class="text-[10px] text-emerald-200/80 uppercase font-semibold">Mess / Head (10)</p>
+              <p id="dash-per-head" class="text-sm font-extrabold tabular-nums mt-0.5">52.20 QAR</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-emerald-200/80 uppercase font-semibold">Shared Bills</p>
+              <p id="dash-shared-total" class="text-sm font-extrabold tabular-nums mt-0.5">6,300 QAR</p>
+            </div>
+          </div>
+        </div>
+
+        <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Member-Wise Breakdown</h2>
+              <p class="text-[11px] text-slate-500">Tap name to edit • Tap status to mark Paid</p>
+            </div>
+            <button onclick="openMemberModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1 shadow-xs tap-scale shrink-0">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              <span>Add</span>
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="px-3 py-2">#</th>
+                  <th class="px-3 py-2">Member</th>
+                  <th class="px-3 py-2 text-center">Mess?</th>
+                  <th class="px-3 py-2 text-right">Bought</th>
+                  <th class="px-3 py-2 text-right">Dr/Cr</th>
+                  <th class="px-3 py-2 text-right">Common</th>
+                  <th class="px-3 py-2 text-right">Adv.</th>
+                  <th class="px-3 py-2 text-right">Payable</th>
+                  <th class="px-3 py-2 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody id="member-breakdown-tbody"></tbody>
+              <tfoot>
+                <tr class="bg-slate-100/80 border-t border-slate-200 text-xs font-extrabold text-slate-900">
+                  <td colspan="2" class="px-3 py-2.5">GRAND TOTAL</td>
+                  <td id="foot-mess-count" class="px-3 py-2.5 text-center text-emerald-700">10 Mess</td>
+                  <td id="foot-mess-buying" class="px-3 py-2.5 text-right tabular-nums">522</td>
+                  <td id="foot-mess-drcr" class="px-3 py-2.5 text-right tabular-nums">0.0</td>
+                  <td id="foot-common-share" class="px-3 py-2.5 text-right tabular-nums">5,700.0</td>
+                  <td id="foot-advance" class="px-3 py-2.5 text-right tabular-nums">1,000</td>
+                  <td id="foot-total-payable" class="px-3 py-2.5 text-right text-emerald-800 tabular-nums">6,700.0</td>
+                  <td id="foot-paid-ratio" class="px-3 py-2.5 text-center text-[11px]">2/10</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Shared Bills &amp; Split Settings</h2>
+              <p class="text-[11px] text-slate-500">Edit amounts or headcount splits live</p>
+            </div>
+            <button onclick="openSplitCategoryModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 tap-scale">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Item</span>
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="px-3 py-2">Category</th>
+                  <th class="px-3 py-2 text-right">Amount</th>
+                  <th class="px-3 py-2 text-center">Heads</th>
+                  <th class="px-3 py-2 text-right">Per Head</th>
+                </tr>
+              </thead>
+              <tbody id="shared-settings-tbody"></tbody>
+              <tfoot>
+                <tr class="bg-slate-100/80 border-t border-slate-200 text-xs font-extrabold text-slate-900">
+                  <td class="px-3 py-2.5">TOTAL SHARED</td>
+                  <td id="shared-total-sum" class="px-3 py-2.5 text-right tabular-nums">6,300 QAR</td>
+                  <td class="px-3 py-2.5 text-center text-slate-400">—</td>
+                  <td id="shared-per-head-sum" class="px-3 py-2.5 text-right text-emerald-800 tabular-nums">670.0 QAR</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: MESS LOGS -->
+      <div id="tab-mess" class="hidden p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Mess Expense Logs (6 Members)</h2>
+            <p class="text-xs text-slate-500">Log purchases by any date for the 6 mess members</p>
+          </div>
+          <button onclick="openExpenseModal()" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm tap-scale">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Add Expense</span>
+          </button>
+        </div>
+
+        <section class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+          <div class="px-3.5 py-2.5 bg-emerald-950 text-white flex items-center justify-between">
+            <span class="text-xs font-extrabold tracking-tight">6-Member Mess Split Summary</span>
+            <span id="mess-tab-per-head-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-bold text-emerald-200">
+              Per Head (6): 87.00 QAR
+            </span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="px-3 py-2">Mess Member</th>
+                  <th class="px-3 py-2 text-right">Purchased</th>
+                  <th class="px-3 py-2 text-right">Avg (÷6)</th>
+                  <th class="px-3 py-2 text-right">+/- Balance</th>
+                </tr>
+              </thead>
+              <tbody id="mess-6member-tbody"></tbody>
+              <tfoot>
+                <tr class="bg-slate-100/80 border-t border-slate-200 text-xs font-extrabold text-slate-900">
+                  <td class="px-3 py-2">GRAND TOTAL (6)</td>
+                  <td id="mess-6member-total" class="px-3 py-2 text-right text-emerald-800 tabular-nums">522.00</td>
+                  <td id="mess-6member-avg" class="px-3 py-2 text-right tabular-nums">87.00</td>
+                  <td id="mess-6member-net" class="px-3 py-2 text-right tabular-nums">0.00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <div id="mess-member-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p id="mess-filter-title" class="text-xs font-bold text-slate-500 uppercase tracking-wider">All Mess Members Total</p>
+            <p id="mess-filter-subtitle" class="text-[11px] text-slate-400 mt-0.5">4 entries recorded</p>
+          </div>
+          <p id="mess-filter-total" class="text-xl font-extrabold text-emerald-700 tabular-nums">522 QAR</p>
+        </div>
+
+        <div id="mess-logs-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- TAB 3: WATER & ELECTRICITY -->
+      <div id="tab-utilities" class="hidden p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Water &amp; Electricity</h2>
+            <p class="text-xs text-slate-500">Editable monthly bills, collections &amp; balance</p>
+          </div>
+          <button onclick="addUtilityRow()" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1 shadow-xs tap-scale">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Add Month</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <p class="text-[10px] font-bold uppercase text-slate-400">Consumed</p>
+            <p id="util-total-consumed" class="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">5,699 QAR</p>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <p class="text-[10px] font-bold uppercase text-slate-400">Collected</p>
+            <p id="util-total-collected" class="text-sm font-extrabold text-emerald-700 mt-0.5 tabular-nums">5,947 QAR</p>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <p class="text-[10px] font-bold uppercase text-slate-400">Net Balance</p>
+            <p id="util-net-balance" class="text-sm font-extrabold text-blue-700 mt-0.5 tabular-nums">+248 QAR</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="px-3 py-2.5">Month (Editable)</th>
+                  <th class="px-3 py-2.5 text-right">Bill</th>
+                  <th class="px-3 py-2.5 text-right">Collected</th>
+                  <th class="px-3 py-2.5 text-right">Net</th>
+                  <th class="px-3 py-2.5 text-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody id="utilities-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: SETTLEMENT & SETTINGS -->
+      <div id="tab-settlement" class="hidden p-4 space-y-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Final Month-End Decision</h2>
+              <p id="settlement-period-sub" class="text-xs text-slate-500">Period: November 2026 • Admin: Rajendra Khadka</p>
+            </div>
+            <span id="settlement-status-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+              In Progress
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/70">
+              <p class="text-[10px] font-bold uppercase text-emerald-700">Collected So Far</p>
+              <p id="settle-collected" class="text-base font-extrabold text-emerald-900 mt-0.5 tabular-nums">1,230.40 QAR</p>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/70">
+              <p class="text-[10px] font-bold uppercase text-amber-700">Remaining Due</p>
+              <p id="settle-remaining" class="text-base font-extrabold text-amber-900 mt-0.5 tabular-nums">5,469.60 QAR</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2 pt-2">
+            <button onclick="markAllPaid()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs tap-scale">
+              <i data-lucide="check-check" class="w-4 h-4"></i>
+              <span>Mark All Members as Paid</span>
+            </button>
+
+            <button id="btn-toggle-lock-main" onclick="requestAdminLockToggle()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs tap-scale">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+              <span id="btn-toggle-lock-text">Finalize &amp; Lock This Period</span>
+            </button>
+
+            <button onclick="openSummaryModal()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-2 tap-scale">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span>View / Copy Official Statement</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                <i data-lucide="shield-alert" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Admin Permission Control</h3>
+                <p class="text-[11px] text-slate-500">Designated Admin: <strong class="text-slate-800">Rajendra Khadka</strong></p>
+              </div>
+            </div>
+            <span id="admin-status-chip" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Admin Unlocked</span>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            When <strong>Member View-Only Mode</strong> is enabled, regular members can view all balances and logs without accidentally editing amounts. Only <strong>Rajendra Khadka</strong> can unlock edits using the Admin PIN (default: <code class="px-1.5 py-0.5 rounded bg-slate-100 font-mono font-bold text-slate-800">2626</code>).
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="toggleViewOnlyMode()" id="btn-view-only-toggle" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 tap-scale">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+              <span id="btn-view-only-label">Switch to View-Only</span>
+            </button>
+            <button onclick="openChangePinModal()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 tap-scale">
+              <i data-lucide="key-round" class="w-4 h-4"></i>
+              <span>Change Admin PIN</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-slate-900 to-emerald-950 text-white rounded-2xl p-4 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="smartphone" class="w-4 h-4 text-emerald-400"></i>
+              <h3 class="text-sm font-extrabold">Live Cloud Sync &amp; Mobile App (10–15 Members)</h3>
+            </div>
+            <span id="sync-guide-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">Live Sync Active</span>
+          </div>
+          <ol class="text-xs text-emerald-100/90 space-y-1.5 list-decimal list-inside leading-relaxed">
+            <li><strong>Real-Time Multi-Phone Sync:</strong> Connected to Firebase Firestore (<code class="bg-white/10 px-1 rounded">rajendra-mess-manager-821b3</code>) so updates appear across devices live.</li>
+            <li><strong>Install on Android / iPhone (100% Free):</strong> Host this HTML file on Netlify, open the link in Chrome/Safari, and tap <strong>"Add to Home Screen"</strong>.</li>
+            <li><strong>Admin Protection:</strong> Only <strong>Rajendra Khadka</strong> (PIN: <code class="bg-white/10 px-1 rounded">2626</code>) can lock/unlock the month or toggle Member View-Only Mode.</li>
+          </ol>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">Cycle &amp; Backup Tools</h3>
+          <p class="text-xs text-slate-500">Start a fresh month while keeping members &amp; split rules, or restore original Excel defaults.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openNewMonthModal()" class="py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold text-xs flex items-center justify-center gap-1.5 tap-scale">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+              <span>New Month Cycle</span>
+            </button>
+            <button onclick="openResetConfirmModal()" class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 tap-scale">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Reset Excel Data</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 z-30 flex items-center justify-around">
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-emerald-700 font-bold transition">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">Dashboard</span>
+      </button>
+      <button onclick="switchTab('mess')" id="nav-mess" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 font-medium transition">
+        <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">Mess Logs</span>
+      </button>
+      <button onclick="switchTab('utilities')" id="nav-utilities" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 font-medium transition">
+        <i data-lucide="zap" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">Utilities</span>
+      </button>
+      <button onclick="switchTab('settlement')" id="nav-settlement" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 font-medium transition">
+        <i data-lucide="shield-check" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5">Finalize</span>
+      </button>
+    </nav>
+
+    <!-- MODALS -->
+    <div id="modal-member" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 id="modal-member-title" class="text-sm font-extrabold text-slate-900">Edit Member</h3>
+          <button onclick="closeModal('modal-member')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <input type="hidden" id="edit-member-id" />
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+            <input type="text" id="edit-member-fullname" placeholder="e.g., Raj Lama" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-emerald-600" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Mess Member?</label>
+              <select id="edit-member-mess" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium bg-white focus:outline-emerald-600">
+                <option value="true">Yes (Included)</option>
+                <option value="false">No (Excluded)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Mess Advance (QAR)</label>
+              <input type="number" id="edit-member-advance" value="100" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-emerald-600" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Payment Status</label>
+            <select id="edit-member-paid" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium bg-white focus:outline-emerald-600">
+              <option value="false">Pending</option>
+              <option value="true">Paid ✓</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-2">
+            <button id="btn-delete-member" type="button" onclick="deleteMemberFromModal()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs flex items-center gap-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Remove</span>
+            </button>
+            <div class="flex items-center gap-2 ml-auto">
+              <button type="button" onclick="closeModal('modal-member')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+              <button type="button" onclick="saveMemberFromModal()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs">Save Member</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-expense" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 id="modal-expense-title" class="text-sm font-extrabold text-slate-900">Add Mess Purchase</h3>
+          <button onclick="closeModal('modal-expense')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <input type="hidden" id="edit-expense-id" />
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Purchased By</label>
+              <select id="edit-expense-member" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium bg-white focus:outline-emerald-600"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Date</label>
+              <input type="date" id="edit-expense-date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-emerald-600" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Item / Particulars</label>
+            <input type="text" id="edit-expense-particulars" placeholder="e.g., Food Palace Groceries" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-emerald-600" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Amount (QAR)</label>
+              <input type="number" step="0.01" id="edit-expense-amount" placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-emerald-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Notes (Optional)</label>
+              <input type="text" id="edit-expense-notes" placeholder="Receipt / remark" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-emerald-600" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal('modal-expense')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            <button type="button" onclick="saveExpenseFromModal()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs">Save Expense</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-period" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Edit Billing Month / Title</h3>
+          <button onclick="closeModal('modal-period')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Billing Month / Period Label</label>
+            <input type="text" id="edit-period-input" placeholder="e.g., December 2026" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-emerald-600" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="closeModal('modal-period')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            <button onclick="savePeriodLabel()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs">Update Month</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-split-cat" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Add Shared Expense Category</h3>
+          <button onclick="closeModal('modal-split-cat')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Category Name</label>
+            <input type="text" id="new-cat-name" placeholder="e.g., Gas Cylinder / Cleaning" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-emerald-600" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Total Amount (QAR)</label>
+              <input type="number" id="new-cat-amount" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-emerald-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Split Heads</label>
+              <input type="number" id="new-cat-heads" value="10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-emerald-600" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="closeModal('modal-split-cat')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            <button onclick="saveNewSplitCategory()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs">Add Category</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-finalize" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 bg-emerald-950 text-white flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="award" class="w-5 h-5 text-amber-400"></i>
+            <h3 class="text-sm font-extrabold">Final Settlement Decision</h3>
+          </div>
+          <button onclick="closeModal('modal-finalize')" class="p-1 rounded-lg text-emerald-200 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3.5">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+            <div class="flex justify-between"><span class="text-slate-500">Billing Period:</span><strong id="fin-period" class="text-slate-900">November 2026</strong></div>
+            <div class="flex justify-between"><span class="text-slate-500">Total Collectible:</span><strong id="fin-total" class="text-slate-900 tabular-nums">6,700.00 QAR</strong></div>
+            <div class="flex justify-between"><span class="text-slate-500">Total Collected:</span><strong id="fin-collected" class="text-emerald-700 tabular-nums">1,230.40 QAR</strong></div>
+            <div class="flex justify-between border-t border-slate-200 pt-1.5"><span class="text-slate-600 font-semibold">Pending Balance:</span><strong id="fin-pending" class="text-rose-600 tabular-nums">5,469.60 QAR</strong></div>
+          </div>
+          <div class="space-y-2 pt-1">
+            <button onclick="finalizeAndMarkAllPaid()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs">
+              <i data-lucide="check-circle" class="w-4 h-4"></i><span>Settle All Paid &amp; Lock Period</span>
+            </button>
+            <button id="btn-modal-lock-toggle" onclick="requestAdminLockToggle(); closeModal('modal-finalize');" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2">
+              <i data-lucide="lock" class="w-4 h-4"></i><span id="btn-modal-lock-text">Lock Period As-Is</span>
+            </button>
+            <button onclick="closeModal('modal-finalize'); openSummaryModal();" class="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+              Preview Shareable Receipt
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-admin-pin" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 bg-emerald-950 text-white flex items-center justify-between">
+          <div class="flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i><h3 class="text-sm font-extrabold">Admin Verification — Rajendra Khadka</h3></div>
+          <button onclick="closeModal('modal-admin-pin')" class="p-1 rounded-lg text-emerald-200 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <p id="admin-pin-desc" class="text-xs text-slate-600">Enter Admin PIN for <strong>Rajendra Khadka</strong> to unlock editing permissions.</p>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Admin PIN (Default: 2626)</label>
+            <input type="password" inputmode="numeric" maxlength="8" id="admin-pin-input" placeholder="••••" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-center tracking-widest text-base font-extrabold focus:outline-emerald-600" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="closeModal('modal-admin-pin')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            <button onclick="submitAdminPin()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs">Verify Admin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-change-pin" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Change Admin PIN (Rajendra Khadka)</h3>
+          <button onclick="closeModal('modal-change-pin')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Current PIN</label>
+            <input type="password" inputmode="numeric" id="old-admin-pin" placeholder="Current PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-emerald-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">New 4-Digit PIN</label>
+            <input type="password" inputmode="numeric" maxlength="8" id="new-admin-pin" placeholder="New PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-emerald-600" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="closeModal('modal-change-pin')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            <button onclick="saveNewAdminPin()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs">Update PIN</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-summary" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Shareable Statement</h3>
+          <button onclick="closeModal('modal-summary')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <textarea id="summary-text-output" rows="12" readonly class="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800"></textarea>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal('modal-summary')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Close</button>
+            <button onclick="copySummaryToClipboard()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs">Copy Statement</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-new-month" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Start New Month Cycle</h3>
+          <button onclick="closeModal('modal-new-month')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <p class="text-xs text-slate-600">This clears current month mess logs and resets payment statuses while keeping members and split settings.</p>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Next Billing Month Name</label>
+            <input type="text" id="new-cycle-month-name" placeholder="e.g., December 2026" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-emerald-600" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="closeModal('modal-new-month')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            <button onclick="confirmStartNewMonth()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">Start Cycle</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-reset" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-rose-700">Reset to Default Excel Data?</h3>
+          <button onclick="closeModal('modal-reset')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <p class="text-xs text-slate-600">All current cloud edits will be overwritten with the default tracker values.</p>
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="closeModal('modal-reset')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+            <button onclick="confirmResetExcelData()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">Yes, Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const DEFAULT_STATE = {
+      appTitle: 'RK MESS MANAGER',
+      adminName: 'Rajendra Khadka',
+      adminPin: '2626',
+      isViewOnly: false,
+      billingPeriod: 'November 2026',
+      isFinalized: false,
+      members: [
+        { id: 'raj', fullName: 'Raj Lama', shortName: 'Raj', isMessMember: true, advance: 100, paid: true, role: 'Member' },
+        { id: 'rajendra', fullName: 'Rajendra Khadka', shortName: 'Rajendra', isMessMember: true, advance: 100, paid: true, role: 'Admin' },
+        { id: 'amrit', fullName: 'Amrit Pudasaini', shortName: 'Amrit', isMessMember: true, advance: 100, paid: false, role: 'Member' },
+        { id: 'jivan', fullName: 'Jivan Rokka', shortName: 'Jivan', isMessMember: true, advance: 100, paid: false, role: 'Member' },
+        { id: 'nirman', fullName: 'Nirman Nepal', shortName: 'Nirman', isMessMember: true, advance: 100, paid: false, role: 'Member' },
+        { id: 'narayan', fullName: 'Narayan', shortName: 'Narayan', isMessMember: true, advance: 100, paid: false, role: 'Member' },
+        { id: 'laxmi', fullName: 'Laxmi', shortName: 'Laxmi', isMessMember: false, advance: 0, paid: false, role: 'Member' },
+        { id: 'gobinda', fullName: 'Gobinda', shortName: 'Gobinda', isMessMember: false, advance: 0, paid: false, role: 'Member' },
+        { id: 'naresh', fullName: 'Naresh', shortName: 'Naresh', isMessMember: false, advance: 0, paid: false, role: 'Member' },
+        { id: 'manoj', fullName: 'Manoj', shortName: 'Manoj', isMessMember: false, advance: 0, paid: false, role: 'Member' }
+      ],
+      messLogs: [
+        { id: 'log_1', memberId: 'raj', date: '2026-11-01', particulars: 'Initial / Advance Adjustment (677 - 600)', amount: 77, notes: 'Carried adjustment' },
+        { id: 'log_2', memberId: 'rajendra', date: '2026-02-25', particulars: 'Food palace', amount: 137, notes: '' },
+        { id: 'log_3', memberId: 'amrit', date: '2026-11-05', particulars: 'Mess Expense', amount: 183, notes: '' },
+        { id: 'log_4', memberId: 'narayan', date: '2026-11-08', particulars: 'Mess Expense', amount: 125, notes: '' }
+      ],
+      sharedSettings: [
+        { id: 'rent', category: 'Room Rent', totalAmount: 4250, splitHeads: 10, includeInCommon: true },
+        { id: 'elec', category: 'Electricity', totalAmount: 166, splitHeads: 10, includeInCommon: true },
+        { id: 'net', category: 'Internet', totalAmount: 310, splitHeads: 10, includeInCommon: true },
+        { id: 'other', category: 'Other Common Expenses', totalAmount: 974, splitHeads: 10, includeInCommon: true }
+      ],
+      utilities2026: [
+        { month: 'Balance B/D', consumed: 0, collected: 49, isOpening: true },
+        { month: 'January 2026', consumed: 206, collected: 200 },
+        { month: 'February 2026', consumed: 300, collected: 257 },
+        { month: 'March 2026', consumed: 280, collected: 300 },
+        { month: 'April 2026', consumed: 315, collected: 380 },
+        { month: 'May 2026', consumed: 548, collected: 315 },
+        { month: 'June 2026', consumed: 699, collected: 650 },
+        { month: 'July 2026', consumed: 733, collected: 900 },
+        { month: 'August 2026', consumed: 943, collected: 730 },
+        { month: 'September 2026', consumed: 884, collected: 1000 },
+        { month: 'October 2026', consumed: 539, collected: 1000 },
+        { month: 'November 2026', consumed: 252, collected: 166 },
+        { month: 'December 2026', consumed: null, collected: null }
+      ]
+    };
+
+    // Your Firebase Project Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyBXHRRbNi8yHnatGDAutt4QyFfSiJ3MxzU",
+      authDomain: "rajendra-mess-manager-821b3.firebaseapp.com",
+      projectId: "rajendra-mess-manager-821b3",
+      storageBucket: "rajendra-mess-manager-821b3.firebasestorage.app",
+      messagingSenderId: "958198884090",
+      appId: "1:958198884090:web:c9d048b16dd90f97380b43",
+      measurementId: "G-4N1NXZH7TK"
+    };
+
+    const fbApp = initializeApp(firebaseConfig);
+    const db = getFirestore(fbApp);
+    const sharedLedgerDocRef = doc(db, 'messGroups', 'rk-mess-doha', 'ledger', 'main');
+    const LOCAL_CACHE_KEY = 'rk_mess_live_cache_v1';
+
+    let activeMessFilter = 'all';
+    let appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let pendingAdminAction = null;
+    let isRemoteApplying = false;
+
+    function updateSyncBadge(statusText, isLive = true) {
+      const badgeText = document.getElementById('sync-status-text');
+      const badge = document.getElementById('sync-status-badge');
+      const guideBadge = document.getElementById('sync-guide-badge');
+      if (badgeText) badgeText.textContent = statusText;
+      if (badge) {
+        badge.className = isLive
+          ? 'px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1'
+          : 'px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1';
+      }
+      if (guideBadge) guideBadge.textContent = isLive ? 'Live Sync Active' : statusText;
+    }
+
+    async function saveState() {
+      if (isRemoteApplying) return;
+      try {
+        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(appState));
+      } catch (_) {}
+
+      try {
+        updateSyncBadge('Syncing...', true);
+        await setDoc(sharedLedgerDocRef, {
+          ...appState,
+          updatedAt: serverTimestamp(),
+          updatedBy: appState.adminName || 'Rajendra Khadka'
+        });
+        updateSyncBadge('Live Sync', true);
+      } catch (e) {
+        console.error('Failed to sync state to cloud:', e);
+        updateSyncBadge('Sync Retry', false);
+        showToast('Cloud sync failed. Check internet/rules.', 'error');
+      }
+    }
+
+    function initLiveCloudSync() {
+      try {
+        const cached = localStorage.getItem(LOCAL_CACHE_KEY);
+        if (cached) {
+          appState = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...JSON.parse(cached) };
+          renderAll();
+        }
+      } catch (_) {}
+
+      onSnapshot(
+        sharedLedgerDocRef,
+        async (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            isRemoteApplying = true;
+            appState = {
+              ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+              ...data,
+              adminName: 'Rajendra Khadka',
+              adminPin: data.adminPin || '2626',
+              isViewOnly: Boolean(data.isViewOnly)
+            };
+            try {
+              localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(appState));
+            } catch (_) {}
+            renderAll();
+            isRemoteApplying = false;
+            updateSyncBadge(snapshot.metadata.hasPendingWrites ? 'Syncing...' : 'Live Sync', true);
+          } else {
+            await setDoc(sharedLedgerDocRef, {
+              ...appState,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+            updateSyncBadge('Live Sync', true);
+          }
+        },
+        (error) => {
+          console.error('Live sync listener error:', error);
+          updateSyncBadge('Sync Offline', false);
+        }
+      );
+    }
+
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      msgEl.textContent = message;
+      toast.className = `fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg text-xs font-bold text-white flex items-center gap-2 transition-all ${
+        type === 'error' ? 'bg-rose-600' : 'bg-slate-900'
+      }`;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function guardLocked() {
+      if (appState.isViewOnly) {
+        showToast('View-Only Mode active. Admin (Rajendra Khadka) PIN required.', 'error');
+        return true;
+      }
+      if (appState.isFinalized) {
+        showToast('Period is locked by Admin Rajendra Khadka.', 'error');
+        return true;
+      }
+      return false;
+    }
+
+    function openAdminAuthModal(actionCallback = null, customMessage = null) {
+      pendingAdminAction = actionCallback;
+      document.getElementById('admin-pin-input').value = '';
+      document.getElementById('admin-pin-desc').innerHTML = customMessage ||
+        `Enter Admin PIN for <strong>${appState.adminName}</strong> to unlock full editing &amp; settlement permissions.`;
+      openModal('modal-admin-pin');
+    }
+
+    function submitAdminPin() {
+      const entered = document.getElementById('admin-pin-input').value.trim();
+      if (entered !== String(appState.adminPin)) {
+        showToast('Incorrect Admin PIN for Rajendra Khadka', 'error');
+        return;
+      }
+      closeModal('modal-admin-pin');
+      if (typeof pendingAdminAction === 'function') {
+        const fn = pendingAdminAction;
+        pendingAdminAction = null;
+        fn();
+      } else {
+        appState.isViewOnly = false;
+        saveState();
+        renderAll();
+        showToast('Admin Access Granted: Rajendra Khadka ✓');
+      }
+    }
+
+    function toggleViewOnlyMode() {
+      if (!appState.isViewOnly) {
+        appState.isViewOnly = true;
+        saveState();
+        renderAll();
+        showToast('Switched to Member View-Only Mode');
+      } else {
+        openAdminAuthModal(() => {
+          appState.isViewOnly = false;
+          saveState();
+          renderAll();
+          showToast('Admin Mode Unlocked (Rajendra Khadka) ✓');
+        });
+      }
+    }
+
+    function requestAdminUnlock() {
+      openAdminAuthModal(() => {
+        toggleFinalizeLock(false);
+      }, `Verify Admin PIN for <strong>${appState.adminName}</strong> to unlock this finalized period.`);
+    }
+
+    function requestAdminLockToggle() {
+      if (appState.isFinalized) {
+        requestAdminUnlock();
+      } else {
+        openAdminAuthModal(() => {
+          toggleFinalizeLock(true);
+        }, `Verify Admin PIN for <strong>${appState.adminName}</strong> to finalize &amp; lock this period.`);
+      }
+    }
+
+    function openChangePinModal() {
+      document.getElementById('old-admin-pin').value = '';
+      document.getElementById('new-admin-pin').value = '';
+      openModal('modal-change-pin');
+    }
+
+    function saveNewAdminPin() {
+      const oldPin = document.getElementById('old-admin-pin').value.trim();
+      const newPin = document.getElementById('new-admin-pin').value.trim();
+      if (oldPin !== String(appState.adminPin)) {
+        showToast('Current PIN is incorrect', 'error');
+        return;
+      }
+      if (newPin.length < 4) {
+        showToast('New PIN must be at least 4 digits', 'error');
+        return;
+      }
+      appState.adminPin = newPin;
+      saveState();
+      closeModal('modal-change-pin');
+      showToast('Admin PIN updated for Rajendra Khadka ✓');
+    }
+
+    function computeLedger() {
+      const messMembers = appState.members.filter(m => m.isMessMember);
+      const messMemberCount = messMembers.length;
+
+      const buyingByMember = {};
+      appState.members.forEach(m => { buyingByMember[m.id] = 0; });
+      let totalMessBuying = 0;
+
+      appState.messLogs.forEach(log => {
+        const amt = Number(log.amount) || 0;
+        totalMessBuying += amt;
+        if (buyingByMember[log.memberId] !== undefined) {
+          buyingByMember[log.memberId] += amt;
+        }
+      });
+
+      const perHeadMessCost = messMemberCount > 0 ? totalMessBuying / messMemberCount : 0;
+
+      let totalSharedBills = 0;
+      let commonSharePerHead = 0;
+      let sharedPerHeadSum = 0;
+
+      const computedShared = appState.sharedSettings.map(s => {
+        const amt = Number(s.totalAmount) || 0;
+        const heads = Math.max(1, Number(s.splitHeads) || 1);
+        const perHead = amt / heads;
+        totalSharedBills += amt;
+        sharedPerHeadSum += perHead;
+        if (s.includeInCommon !== false) commonSharePerHead += perHead;
+        return { ...s, perHeadShare: perHead };
+      });
+
+      let totalDrCr = 0;
+      let totalCommonAll = 0;
+      let totalAdvanceAll = 0;
+      let totalCollectible = 0;
+      let collectedAmount = 0;
+      let paidCount = 0;
+
+      const memberRows = appState.members.map(m => {
+        const messBuying = buyingByMember[m.id] || 0;
+        const messDrCr = m.isMessMember ? (perHeadMessCost - messBuying) : 0;
+        const commonShare = commonSharePerHead;
+        const advance = m.isMessMember ? (Number(m.advance) || 0) : 0;
+        const totalPayable = messDrCr + commonShare + advance;
+
+        totalDrCr += messDrCr;
+        totalCommonAll += commonShare;
+        totalAdvanceAll += advance;
+        totalCollectible += totalPayable;
+
+        if (m.paid) {
+          paidCount++;
+          collectedAmount += totalPayable;
+        }
+
+        return { ...m, messBuying, messDrCr, commonShare, advance, totalPayable };
+      });
+
+      return {
+        messMemberCount,
+        totalMessBuying,
+        perHeadMessCost,
+        totalSharedBills,
+        commonSharePerHead,
+        sharedPerHeadSum,
+        computedShared,
+        memberRows,
+        totalDrCr,
+        totalCommonAll,
+        totalAdvanceAll,
+        totalCollectible,
+        collectedAmount,
+        remainingAmount: totalCollectible - collectedAmount,
+        paidCount,
+        totalMembers: appState.members.length
+      };
+    }
+
+    function switchTab(tabName) {
+      ['dashboard', 'mess', 'utilities', 'settlement'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${t}`);
+        btn.classList.remove('text-emerald-700', 'font-bold');
+        btn.classList.add('text-slate-400', 'font-medium');
+      });
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      activeBtn.classList.remove('text-slate-400', 'font-medium');
+      activeBtn.classList.add('text-emerald-700', 'font-bold');
+    }
+
+    function openMemberModal(memberId = null) {
+      if (guardLocked()) return;
+      const deleteBtn = document.getElementById('btn-delete-member');
+      if (memberId) {
+        const m = appState.members.find(x => x.id === memberId);
+        if (!m) return;
+        document.getElementById('modal-member-title').textContent = 'Edit Member Details';
+        document.getElementById('edit-member-id').value = m.id;
+        document.getElementById('edit-member-fullname').value = m.fullName;
+        document.getElementById('edit-member-mess').value = String(m.isMessMember);
+        document.getElementById('edit-member-advance').value = m.advance;
+        document.getElementById('edit-member-paid').value = String(m.paid);
+        deleteBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('modal-member-title').textContent = 'Add New Member';
+        document.getElementById('edit-member-id').value = '';
+        document.getElementById('edit-member-fullname').value = '';
+        document.getElementById('edit-member-mess').value = 'true';
+        document.getElementById('edit-member-advance').value = 100;
+        document.getElementById('edit-member-paid').value = 'false';
+        deleteBtn.classList.add('hidden');
+      }
+      openModal('modal-member');
+    }
+
+    function saveMemberFromModal() {
+      if (guardLocked()) return;
+      const id = document.getElementById('edit-member-id').value;
+      const fullName = document.getElementById('edit-member-fullname').value.trim();
+      if (!fullName) { showToast('Please enter member name', 'error'); return; }
+      const shortName = fullName.split(' ')[0];
+      const isMessMember = document.getElementById('edit-member-mess').value === 'true';
+      const advance = Number(document.getElementById('edit-member-advance').value) || 0;
+      const paid = document.getElementById('edit-member-paid').value === 'true';
+
+      if (id) {
+        const idx = appState.members.findIndex(x => x.id === id);
+        if (idx !== -1) {
+          appState.members[idx] = { ...appState.members[idx], fullName, shortName, isMessMember, advance, paid };
+          showToast(`Updated ${shortName}`);
+        }
+      } else {
+        appState.members.push({ id: 'm_' + Date.now(), fullName, shortName, isMessMember, advance, paid });
+        showToast(`Added ${shortName}`);
+      }
+      saveState();
+      closeModal('modal-member');
+      renderAll();
+    }
+
+    function deleteMemberFromModal() {
+      if (guardLocked()) return;
+      const id = document.getElementById('edit-member-id').value;
+      if (!id) return;
+      appState.members = appState.members.filter(x => x.id !== id);
+      if (activeMessFilter === id) activeMessFilter = 'all';
+      saveState();
+      closeModal('modal-member');
+      renderAll();
+      showToast('Member removed', 'error');
+    }
+
+    function toggleMemberMess(memberId) {
+      if (guardLocked()) return;
+      const m = appState.members.find(x => x.id === memberId);
+      if (!m) return;
+      m.isMessMember = !m.isMessMember;
+      m.advance = m.isMessMember ? (m.advance || 100) : 0;
+      saveState();
+      renderAll();
+    }
+
+    function toggleMemberPaid(memberId) {
+      if (guardLocked()) return;
+      const m = appState.members.find(x => x.id === memberId);
+      if (!m) return;
+      m.paid = !m.paid;
+      saveState();
+      renderAll();
+      showToast(`${m.shortName}: ${m.paid ? 'Marked Paid ✓' : 'Marked Pending'}`);
+    }
+
+    function updateSharedSetting(id, field, val) {
+      if (guardLocked()) { renderAll(); return; }
+      const item = appState.sharedSettings.find(s => s.id === id);
+      if (!item) return;
+      if (field === 'category') item.category = val.trim() || item.category;
+      else item[field] = Number(val) || 0;
+      saveState();
+      renderAll();
+    }
+
+    function openSplitCategoryModal() {
+      if (guardLocked()) return;
+      document.getElementById('new-cat-name').value = '';
+      document.getElementById('new-cat-amount').value = '';
+      document.getElementById('new-cat-heads').value = appState.members.length || 10;
+      openModal('modal-split-cat');
+    }
+
+    function saveNewSplitCategory() {
+      if (guardLocked()) return;
+      const category = document.getElementById('new-cat-name').value.trim();
+      const totalAmount = Number(document.getElementById('new-cat-amount').value) || 0;
+      const splitHeads = Math.max(1, Number(document.getElementById('new-cat-heads').value) || 1);
+      if (!category) { showToast('Enter a category name', 'error'); return; }
+      appState.sharedSettings.push({ id: 'cat_' + Date.now(), category, totalAmount, splitHeads, includeInCommon: true });
+      saveState();
+      closeModal('modal-split-cat');
+      renderAll();
+      showToast(`Added ${category}`);
+    }
+
+    function setMessFilter(memberId) {
+      activeMessFilter = memberId;
+      renderMessLogs();
+    }
+
+    function openExpenseModal(logId = null) {
+      if (guardLocked()) return;
+      const memberSelect = document.getElementById('edit-expense-member');
+      const messOnlyMembers = appState.members.filter(m => m.isMessMember);
+      const selectableMembers = messOnlyMembers.length > 0 ? messOnlyMembers : appState.members;
+      memberSelect.innerHTML = selectableMembers.map(m => `<option value="${m.id}">${m.fullName}</option>`).join('');
+
+      if (logId) {
+        const log = appState.messLogs.find(l => l.id === logId);
+        if (!log) return;
+        document.getElementById('modal-expense-title').textContent = 'Edit Mess Purchase';
+        document.getElementById('edit-expense-id').value = log.id;
+        memberSelect.value = log.memberId;
+        document.getElementById('edit-expense-date').value = log.date || new Date().toISOString().split('T')[0];
+        document.getElementById('edit-expense-particulars').value = log.particulars;
+        document.getElementById('edit-expense-amount').value = log.amount;
+        document.getElementById('edit-expense-notes').value = log.notes || '';
+      } else {
+        document.getElementById('modal-expense-title').textContent = 'Add Mess Purchase';
+        document.getElementById('edit-expense-id').value = '';
+        if (activeMessFilter !== 'all' && selectableMembers.some(m => m.id === activeMessFilter)) {
+          memberSelect.value = activeMessFilter;
+        }
+        document.getElementById('edit-expense-date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('edit-expense-particulars').value = '';
+        document.getElementById('edit-expense-amount').value = '';
+        document.getElementById('edit-expense-notes').value = '';
+      }
+      openModal('modal-expense');
+    }
+
+    function saveExpenseFromModal() {
+      if (guardLocked()) return;
+      const id = document.getElementById('edit-expense-id').value;
+      const memberId = document.getElementById('edit-expense-member').value;
+      const date = document.getElementById('edit-expense-date').value;
+      const particulars = document.getElementById('edit-expense-particulars').value.trim() || 'Mess Groceries';
+      const amount = Number(document.getElementById('edit-expense-amount').value);
+      const notes = document.getElementById('edit-expense-notes').value.trim();
+
+      if (!amount || amount <= 0) { showToast('Enter a valid QAR amount', 'error'); return; }
+
+      if (id) {
+        const idx = appState.messLogs.findIndex(l => l.id === id);
+        if (idx !== -1) {
+          appState.messLogs[idx] = { ...appState.messLogs[idx], memberId, date, particulars, amount, notes };
+          showToast('Expense updated');
+        }
+      } else {
+        appState.messLogs.unshift({ id: 'log_' + Date.now(), memberId, date, particulars, amount, notes });
+        showToast('Expense added');
+      }
+      saveState();
+      closeModal('modal-expense');
+      renderAll();
+    }
+
+    function updateExpenseDate(logId, newDate) {
+      if (guardLocked()) { renderAll(); return; }
+      const log = appState.messLogs.find(l => l.id === logId);
+      if (!log) return;
+      log.date = newDate;
+      saveState();
+      showToast('Date updated');
+    }
+
+    function deleteExpenseLog(logId) {
+      if (guardLocked()) return;
+      appState.messLogs = appState.messLogs.filter(l => l.id !== logId);
+      saveState();
+      renderAll();
+      showToast('Entry deleted', 'error');
+    }
+
+    function updateUtilityMonth(idx, newMonth) {
+      if (guardLocked()) { renderAll(); return; }
+      appState.utilities2026[idx].month = newMonth.trim() || appState.utilities2026[idx].month;
+      saveState();
+      showToast('Month label saved');
+    }
+
+    function updateUtilityVal(idx, field, val) {
+      if (guardLocked()) { renderAll(); return; }
+      appState.utilities2026[idx][field] = val === '' ? null : Number(val);
+      saveState();
+      renderUtilities();
+    }
+
+    function addUtilityRow() {
+      if (guardLocked()) return;
+      appState.utilities2026.push({ month: 'New Month 2027', consumed: null, collected: null });
+      saveState();
+      renderUtilities();
+      showToast('Added utility month row');
+    }
+
+    function openPeriodModal() {
+      if (guardLocked()) return;
+      document.getElementById('edit-period-input').value = appState.billingPeriod;
+      openModal('modal-period');
+    }
+
+    function savePeriodLabel() {
+      if (guardLocked()) return;
+      const val = document.getElementById('edit-period-input').value.trim();
+      if (!val) return;
+      appState.billingPeriod = val;
+      saveState();
+      closeModal('modal-period');
+      renderAll();
+      showToast(`Billing month set to ${val}`);
+    }
+
+    function openFinalizeModal() {
+      const ledger = computeLedger();
+      document.getElementById('fin-period').textContent = appState.billingPeriod;
+      document.getElementById('fin-total').textContent = `${ledger.totalCollectible.toFixed(2)} QAR`;
+      document.getElementById('fin-collected').textContent = `${ledger.collectedAmount.toFixed(2)} QAR`;
+      document.getElementById('fin-pending').textContent = `${ledger.remainingAmount.toFixed(2)} QAR`;
+      document.getElementById('btn-modal-lock-text').textContent = appState.isFinalized ? 'Unlock This Period' : 'Lock Period As-Is';
+      openModal('modal-finalize');
+    }
+
+    function toggleFinalizeLock(forceState = null) {
+      appState.isFinalized = forceState !== null ? forceState : !appState.isFinalized;
+      saveState();
+      renderAll();
+      showToast(appState.isFinalized ? 'Period finalized & locked ✓' : 'Period unlocked for editing');
+    }
+
+    function markAllPaid() {
+      if (guardLocked()) return;
+      appState.members.forEach(m => { m.paid = true; });
+      saveState();
+      renderAll();
+      showToast('All members marked Paid ✓');
+    }
+
+    function finalizeAndMarkAllPaid() {
+      openAdminAuthModal(() => {
+        appState.members.forEach(m => { m.paid = true; });
+        appState.isFinalized = true;
+        saveState();
+        closeModal('modal-finalize');
+        renderAll();
+        showToast('Settled & finalized by Admin Rajendra Khadka ✓');
+      }, `Verify Admin PIN for <strong>${appState.adminName}</strong> to settle all &amp; lock period.`);
+    }
+
+    function openSummaryModal() {
+      const ledger = computeLedger();
+      const lines = [
+        `🏠 RK MESS MANAGER — EXPENSE & MESS STATEMENT`,
+        `👑 Admin: ${appState.adminName}`,
+        `📅 Period: ${appState.billingPeriod} ${appState.isFinalized ? '[FINALIZED]' : '[DRAFT]'}`,
+        `----------------------------------------`,
+        `• Total Mess Buying: ${ledger.totalMessBuying.toFixed(2)} QAR`,
+        `• Mess Per Head (${ledger.messMemberCount}): ${ledger.perHeadMessCost.toFixed(2)} QAR`,
+        `• Total Shared Bills: ${ledger.totalSharedBills.toFixed(2)} QAR`,
+        `• Total Collectible: ${ledger.totalCollectible.toFixed(2)} QAR`,
+        `• Status: ${ledger.paidCount}/${ledger.totalMembers} Paid`,
+        `----------------------------------------`,
+        `MEMBER PAYABLE BREAKDOWN:`
+      ];
+
+      ledger.memberRows.forEach((m, i) => {
+        const icon = m.paid ? '✅' : '⏳';
+        const adminTag = m.id === 'rajendra' ? ' [ADMIN]' : '';
+        lines.push(`${i + 1}. ${m.fullName}${adminTag}: ${m.totalPayable.toFixed(1)} QAR ${icon}`);
+      });
+
+      document.getElementById('summary-text-output').value = lines.join('\n');
+      openModal('modal-summary');
+    }
+
+    function copySummaryToClipboard() {
+      const textarea = document.getElementById('summary-text-output');
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('Statement copied to clipboard!');
+      } catch (e) {
+        showToast('Select text and copy manually', 'error');
+      }
+    }
+
+    function openNewMonthModal() { openModal('modal-new-month'); }
+
+    function confirmStartNewMonth() {
+      const nextMonth = document.getElementById('new-cycle-month-name').value.trim();
+      if (nextMonth) appState.billingPeriod = nextMonth;
+      appState.messLogs = [];
+      appState.members.forEach(m => { m.paid = false; });
+      appState.isFinalized = false;
+      saveState();
+      closeModal('modal-new-month');
+      renderAll();
+      showToast(`Started new cycle: ${appState.billingPeriod}`);
+    }
+
+    function openResetConfirmModal() { openModal('modal-reset'); }
+
+    function confirmResetExcelData() {
+      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      closeModal('modal-reset');
+      renderAll();
+      showToast('Original Excel data restored');
+    }
+
+    function renderHeaderAndLockState() {
+      document.getElementById('header-billing-period').textContent = appState.billingPeriod;
+      document.getElementById('settlement-period-sub').textContent = `Period: ${appState.billingPeriod} • Admin: ${appState.adminName}`;
+
+      const lockBadge = document.getElementById('lock-badge');
+      const lockedBanner = document.getElementById('locked-banner');
+      const finLabel = document.getElementById('btn-finalize-label');
+      const settlePill = document.getElementById('settlement-status-pill');
+      const lockBtnText = document.getElementById('btn-toggle-lock-text');
+      const adminChip = document.getElementById('admin-status-chip');
+      const viewOnlyLabel = document.getElementById('btn-view-only-label');
+      const adminModeLabel = document.getElementById('btn-admin-mode-label');
+
+      if (appState.isViewOnly) {
+        adminChip.textContent = 'View-Only Mode';
+        adminChip.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+        viewOnlyLabel.textContent = 'Unlock Admin Edit';
+        adminModeLabel.textContent = 'View Only';
+      } else {
+        adminChip.textContent = 'Admin Unlocked';
+        adminChip.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
+        viewOnlyLabel.textContent = 'Switch to View-Only';
+        adminModeLabel.textContent = 'Admin';
+      }
+
+      if (appState.isFinalized) {
+        lockBadge.classList.remove('hidden');
+        lockedBanner.classList.remove('hidden');
+        finLabel.textContent = 'Finalized';
+        settlePill.textContent = 'Finalized & Locked';
+        settlePill.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        lockBtnText.textContent = 'Unlock Period (Admin PIN)';
+      } else {
+        lockBadge.classList.add('hidden');
+        lockedBanner.classList.add('hidden');
+        finLabel.textContent = 'Finalize';
+        settlePill.textContent = 'In Progress';
+        settlePill.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+        lockBtnText.textContent = 'Finalize & Lock This Period';
+      }
+    }
+
+    function renderDashboard() {
+      const ledger = computeLedger();
+      document.getElementById('dash-collectible').textContent = `${ledger.totalCollectible.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} QAR`;
+      document.getElementById('dash-paid-badge').textContent = `${ledger.paidCount}/${ledger.totalMembers} Paid`;
+      document.getElementById('dash-collected-amt').textContent = `${ledger.collectedAmount.toFixed(2)} QAR`;
+      document.getElementById('dash-pending-amt').textContent = `${ledger.remainingAmount.toFixed(2)} QAR`;
+
+      const pct = ledger.totalCollectible > 0 ? Math.min(100, Math.max(0, (ledger.collectedAmount / ledger.totalCollectible) * 100)) : 0;
+      document.getElementById('dash-progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('dash-total-mess').textContent = `${ledger.totalMessBuying} QAR`;
+      document.getElementById('dash-mess-head-label').textContent = `Mess / Head (${ledger.messMemberCount})`;
+      document.getElementById('dash-per-head').textContent = `${ledger.perHeadMessCost.toFixed(2)} QAR`;
+      document.getElementById('dash-shared-total').textContent = `${ledger.totalSharedBills.toLocaleString()} QAR`;
+
+      document.getElementById('settle-collected').textContent = `${ledger.collectedAmount.toFixed(2)} QAR`;
+      document.getElementById('settle-remaining').textContent = `${ledger.remainingAmount.toFixed(2)} QAR`;
+
+      document.getElementById('member-breakdown-tbody').innerHTML = ledger.memberRows.map((m, idx) => `
+        <tr class="hover:bg-slate-50 transition border-b border-slate-100 text-xs">
+          <td class="px-3 py-2.5 font-medium text-slate-400">${idx + 1}</td>
+          <td class="px-3 py-2.5">
+            <button onclick="openMemberModal('${m.id}')" class="font-bold text-slate-800 hover:text-emerald-700 flex items-center gap-1 text-left">
+              <span>${m.shortName}</span>
+              ${m.id === 'rajendra' ? '<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9px] font-extrabold uppercase">Admin</span>' : ''}
+              <i data-lucide="pencil" class="w-2.5 h-2.5 text-slate-400"></i>
+            </button>
+          </td>
+          <td class="px-3 py-2.5 text-center">
+            <button onclick="toggleMemberMess('${m.id}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.isMessMember ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+              ${m.isMessMember ? 'Yes' : 'No'}
+            </button>
+          </td>
+          <td class="px-3 py-2.5 text-right font-semibold text-slate-700 tabular-nums">${m.messBuying}</td>
+          <td class="px-3 py-2.5 text-right font-semibold ${m.messDrCr < 0 ? 'text-rose-600' : 'text-emerald-600'} tabular-nums">${m.messDrCr.toFixed(1)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600 tabular-nums">${m.commonShare.toFixed(1)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600 tabular-nums">${m.advance}</td>
+          <td class="px-3 py-2.5 text-right font-extrabold text-slate-900 tabular-nums">${m.totalPayable.toFixed(1)}</td>
+          <td class="px-3 py-2.5 text-center">
+            <button onclick="toggleMemberPaid('${m.id}')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold transition tap-scale ${
+              m.paid ? 'bg-emerald-700 text-white shadow-xs' : 'bg-amber-100 text-amber-800'
+            }">
+              ${m.paid ? 'Paid ✓' : 'Pending'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('foot-mess-count').textContent = `${ledger.messMemberCount} Mess`;
+      document.getElementById('foot-mess-buying').textContent = ledger.totalMessBuying;
+      document.getElementById('foot-mess-drcr').textContent = ledger.totalDrCr.toFixed(1);
+      document.getElementById('foot-common-share').textContent = ledger.totalCommonAll.toFixed(1);
+      document.getElementById('foot-advance').textContent = ledger.totalAdvanceAll;
+      document.getElementById('foot-total-payable').textContent = ledger.totalCollectible.toFixed(1);
+      document.getElementById('foot-paid-ratio').textContent = `${ledger.paidCount}/${ledger.totalMembers}`;
+
+      document.getElementById('shared-settings-tbody').innerHTML = ledger.computedShared.map(s => `
+        <tr class="border-b border-slate-100 text-xs">
+          <td class="px-3 py-2">
+            <input type="text" value="${s.category}" onchange="updateSharedSetting('${s.id}', 'category', this.value)" class="w-full bg-transparent font-semibold text-slate-800 focus:bg-slate-100 px-1 py-0.5 rounded" />
+          </td>
+          <td class="px-3 py-2 text-right">
+            <input type="number" value="${s.totalAmount}" onchange="updateSharedSetting('${s.id}', 'totalAmount', this.value)" class="w-20 text-right bg-slate-100 font-semibold px-2 py-1 rounded-lg border border-slate-200 focus:bg-white tabular-nums" />
+          </td>
+          <td class="px-3 py-2 text-center">
+            <input type="number" value="${s.splitHeads}" onchange="updateSharedSetting('${s.id}', 'splitHeads', this.value)" class="w-12 text-center bg-slate-100 font-semibold px-1 py-1 rounded-lg border border-slate-200 focus:bg-white tabular-nums" />
+          </td>
+          <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums">${s.perHeadShare.toFixed(1)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('shared-total-sum').textContent = `${ledger.totalSharedBills.toLocaleString()} QAR`;
+      document.getElementById('shared-per-head-sum').textContent = `${ledger.sharedPerHeadSum.toFixed(1)} QAR`;
+    }
+
+    function renderMessLogs() {
+      const ledger = computeLedger();
+      const messMemberRows = ledger.memberRows.filter(m => m.isMessMember);
+
+      document.getElementById('mess-tab-per-head-badge').textContent = `Per Head (${ledger.messMemberCount}): ${ledger.perHeadMessCost.toFixed(2)} QAR`;
+      document.getElementById('mess-6member-tbody').innerHTML = messMemberRows.map(m => {
+        const sign = m.messDrCr > 0 ? '+' : '';
+        return `
+          <tr class="border-b border-slate-100 text-xs hover:bg-slate-50">
+            <td class="px-3 py-2 font-bold text-slate-800">${m.fullName}</td>
+            <td class="px-3 py-2 text-right font-semibold text-slate-700 tabular-nums">${m.messBuying.toFixed(2)}</td>
+            <td class="px-3 py-2 text-right text-slate-500 tabular-nums">${ledger.perHeadMessCost.toFixed(2)}</td>
+            <td class="px-3 py-2 text-right font-extrabold ${m.messDrCr < 0 ? 'text-rose-600' : 'text-emerald-600'} tabular-nums">
+              ${sign}${m.messDrCr.toFixed(2)}
+            </td>
+          </tr>
+        `;
+      }).join('');
+      document.getElementById('mess-6member-total').textContent = ledger.totalMessBuying.toFixed(2);
+      document.getElementById('mess-6member-avg').textContent = ledger.perHeadMessCost.toFixed(2);
+      document.getElementById('mess-6member-net').textContent = ledger.totalDrCr.toFixed(2);
+
+      const pillsEl = document.getElementById('mess-member-pills');
+      const pills = [{ id: 'all', label: `All (${messMemberRows.length})` }, ...messMemberRows.map(m => ({ id: m.id, label: m.shortName }))];
+
+      pillsEl.innerHTML = pills.map(p => `
+        <button onclick="setMessFilter('${p.id}')" class="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+          activeMessFilter === p.id
+            ? 'bg-emerald-800 text-white shadow-xs'
+            : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+        }">
+          ${p.label}
+        </button>
+      `).join('');
+
+      const filtered = activeMessFilter === 'all'
+        ? appState.messLogs
+        : appState.messLogs.filter(l => l.memberId === activeMessFilter);
+
+      const sum = filtered.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
+      const selectedMember = appState.members.find(m => m.id === activeMessFilter);
+
+      document.getElementById('mess-filter-title').textContent = selectedMember ? `${selectedMember.fullName} — Mess Log` : `All ${messMemberRows.length} Mess Members Total`;
+      document.getElementById('mess-filter-subtitle').textContent = `${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'} recorded`;
+      document.getElementById('mess-filter-total').textContent = `${sum} QAR`;
+
+      const listEl = document.getElementById('mess-logs-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-300">
+            <p class="text-xs font-semibold text-slate-500">No mess purchases logged yet.</p>
+            <button onclick="openExpenseModal()" class="mt-2 px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">+ Add First Entry</button>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(log => {
+        const m = appState.members.find(x => x.id === log.memberId);
+        const name = m ? m.shortName : 'Member';
+        return `
+          <div class="bg-white rounded-2xl p-3 shadow-xs border border-slate-200/80 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold flex items-center justify-center text-xs shrink-0">
+                ${name.substring(0, 2).toUpperCase()}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-slate-900 text-xs truncate">${log.particulars}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-[10px] shrink-0">${name}</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <input type="date" value="${log.date || ''}" onchange="updateExpenseDate('${log.id}', this.value)" class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 focus:bg-white" />
+                  ${log.notes ? `<span class="text-[10px] text-slate-400 italic truncate">${log.notes}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="font-extrabold text-emerald-700 text-sm tabular-nums mr-1">${log.amount} QAR</span>
+              <button onclick="openExpenseModal('${log.id}')" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" title="Edit">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteExpenseLog('${log.id}')" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100" title="Delete">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderUtilities() {
+      const tbody = document.getElementById('utilities-tbody');
+      let running = 0;
+      let totalConsumed = 0;
+      let totalCollected = 0;
+
+      tbody.innerHTML = appState.utilities2026.map((row, idx) => {
+        const consumed = row.consumed !== null ? Number(row.consumed) : 0;
+        const collected = row.collected !== null ? Number(row.collected) : 0;
+        const monthlyNet = collected - consumed;
+        running += monthlyNet;
+
+        if (!row.isOpening) {
+          totalConsumed += consumed;
+          totalCollected += collected;
+        } else {
+          totalCollected += collected;
+        }
+
+        return `
+          <tr class="border-b border-slate-100 text-xs">
+            <td class="px-3 py-2">
+              <input type="text" value="${row.month}" onchange="updateUtilityMonth(${idx}, this.value)" class="w-28 bg-transparent font-semibold text-slate-800 focus:bg-slate-100 px-1 py-0.5 rounded" />
+            </td>
+            <td class="px-3 py-2 text-right">
+              <input type="number" value="${row.consumed !== null ? row.consumed : ''}" placeholder="—" onchange="updateUtilityVal(${idx}, 'consumed', this.value)" class="w-16 text-right bg-slate-100 px-1.5 py-1 rounded-lg font-semibold border border-slate-200 focus:bg-white tabular-nums" />
+            </td>
+            <td class="px-3 py-2 text-right">
+              <input type="number" value="${row.collected !== null ? row.collected : ''}" placeholder="—" onchange="updateUtilityVal(${idx}, 'collected', this.value)" class="w-16 text-right bg-slate-100 px-1.5 py-1 rounded-lg font-semibold border border-slate-200 focus:bg-white tabular-nums" />
+            </td>
+            <td class="px-3 py-2 text-right font-bold ${monthlyNet < 0 ? 'text-rose-600' : 'text-emerald-600'} tabular-nums">
+              ${monthlyNet >= 0 ? '+' + monthlyNet : monthlyNet}
+            </td>
+            <td class="px-3 py-2 text-right font-extrabold text-slate-900 tabular-nums">
+              ${running}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('util-total-consumed').textContent = `${totalConsumed.toLocaleString()} QAR`;
+      document.getElementById('util-total-collected').textContent = `${totalCollected.toLocaleString()} QAR`;
+      document.getElementById('util-net-balance').textContent = `${running >= 0 ? '+' + running : running} QAR`;
+    }
+
+    function renderAll() {
+      renderHeaderAndLockState();
+      renderDashboard();
+      renderMessLogs();
+      renderUtilities();
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      initLiveCloudSync();
+    });
+
+    Object.assign(window, {
+      switchTab, openModal, closeModal, openMemberModal, saveMemberFromModal, deleteMemberFromModal,
+      toggleMemberMess, toggleMemberPaid, updateSharedSetting, openSplitCategoryModal, saveNewSplitCategory,
+      setMessFilter, openExpenseModal, saveExpenseFromModal, updateExpenseDate, deleteExpenseLog,
+      updateUtilityMonth, updateUtilityVal, addUtilityRow, openPeriodModal, savePeriodLabel,
+      openFinalizeModal, toggleFinalizeLock, markAllPaid, finalizeAndMarkAllPaid, openSummaryModal,
+      copySummaryToClipboard, openNewMonthModal, confirmStartNewMonth, openResetConfirmModal,
+      confirmResetExcelData, openAdminAuthModal, submitAdminPin, toggleViewOnlyMode, requestAdminUnlock,
+      requestAdminLockToggle, openChangePinModal, saveNewAdminPin
+    });
+  </script>
+</body>
+</html>
